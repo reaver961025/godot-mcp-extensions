@@ -65,6 +65,8 @@ class GH:
                 body = resp.read()
                 return resp.status, json.loads(body) if body and body.strip().startswith(b"{") else None
         except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return 404, None
             body = e.read().decode(errors="replace")
             raise SystemExit("GitHub API %s %s -> %d\n%s" % (method, path, e.code, body[:800]))
 
