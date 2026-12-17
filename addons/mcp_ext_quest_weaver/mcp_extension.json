@@ -1,0 +1,19 @@
+{
+  "id": "quest_weaver",
+  "name": "MCP Extension: Nexus Quest Weaver",
+  "version": "1.0.0",
+  "description": "MCP tool suite (11 tools) for Nexus Quest Weaver: quest blueprint graphs (.quest), objectives, rewards and runtime state.",
+  "author": "reaver961025",
+  "group": "quest_weaver",
+  "group_description": "Nexus Quest Weaver tools (quest blueprints, objectives, rewards, runtime state)",
+  "tools": 11,
+  "suite_script": "mcp_extensions/quest_weaver_suite.gd",
+  "requires": {
+    "addon": "godot_nexus_quest_weaver",
+    "path": "res://addons/godot_nexus_quest_weaver",
+    "url": "https://github.com/undomick/godot_nexus_quest_weaver"
+  },
+  "min_core_version": "2.0.0",
+  "repository": "https://github.com/reaver961025/godot-mcp-extensions",
+  "releases": "https://github.com/reaver961025/godot-mcp-extensions/releases"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "dialogic",
+  "name": "MCP Extension: Dialogic 2",
+  "version": "1.0.0",
+  "description": "MCP tool suite (11 tools) for Dialogic 2: timelines (.dtl), characters (.dch), variables, styles and glossary.",
+  "author": "reaver961025",
+  "group": "dialogic",
+  "group_description": "Dialogic 2 dialogue tools (timelines, characters, variables, styles, glossary)",
+  "tools": 11,
+  "suite_script": "mcp_extensions/dialogic_suite.gd",
+  "requires": {
+    "addon": "dialogic",
+    "path": "res://addons/dialogic",
+    "url": "https://github.com/dialogic-godot/dialogic"
+  },
+  "min_core_version": "2.0.0",
+  "repository": "https://github.com/reaver961025/godot-mcp-extensions",
+  "releases": "https://github.com/reaver961025/godot-mcp-extensions/releases"
+}

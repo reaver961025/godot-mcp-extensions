@@ -10,20 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate addon structure
+      - name: Validate extension addon structure
         run: |
-          test -f addons/godot_mcp_extensions/plugin.cfg
-          test -f addons/godot_mcp_extensions/plugin.gd
-          for suite in better_terrain_suite dialogic_suite quest_weaver_suite; do
-            test -f "addons/godot_mcp_extensions/mcp_extensions/${suite}.gd"
+          for ext in better_terrain dialogic quest_weaver; do
+            d="addons/mcp_ext_${ext}"
+            test -f "$d/plugin.cfg" || { echo "missing $d/plugin.cfg"; exit 1; }
+            test -f "$d/plugin.gd" || { echo "missing $d/plugin.gd"; exit 1; }
+            test -f "$d/mcp_extension.json" || { echo "missing $d/mcp_extension.json"; exit 1; }
+            test -f "$d/README.md" || { echo "missing $d/README.md"; exit 1; }
+            test -f "$d/mcp_extensions/${ext}_suite.gd" || { echo "missing $d/mcp_extensions/${ext}_suite.gd"; exit 1; }
+            python3 -c "import json; json.load(open('$d/mcp_extension.json'))"
           done
       - name: Suite sanity (extends MCPExtension, unique class names)
         run: |
-          grep -l "extends MCPExtension" addons/godot_mcp_extensions/mcp_extensions/*.gd | wc -l | grep -q 3
+          grep -l "extends MCPExtension" addons/mcp_ext_*/mcp_extensions/*.gd | wc -l | grep -q 3
           python3 - <<'PY'
           import re, glob
           names = []
-          for f in glob.glob("addons/godot_mcp_extensions/mcp_extensions/*.gd"):
+          for f in sorted(glob.glob("addons/mcp_ext_*/mcp_extensions/*.gd")):
               src = open(f).read()
               m = re.search(r'class_name\s+(\w+)', src)
               assert m, f"{f}: missing class_name"
@@ -32,3 +36,5 @@ jobs:
           assert len(names) == len(set(names)), f"duplicated class names: {names}"
           print("suites:", names)
           PY
+      - name: Tool docs match the suites (counts + manifest)
+        run: python3 scripts/gen_tool_docs.py --check

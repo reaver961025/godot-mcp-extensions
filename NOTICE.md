@@ -16,9 +16,9 @@ independently.
 
 ## Companion addons (not bundled)
 
-The tool suites in `addons/godot_mcp_extended/extensions/builtin/` only
-call the public APIs of these addons when they are installed in your
-project. They are **not** distributed with this repository:
+The tool suites in `addons/mcp_ext_*/mcp_extensions/` only call the public
+APIs of these addons when they are installed in your project. They are
+**not** distributed with this repository:
 
 - **[Portponky/better-terrain](https://github.com/Portponky/better-terrain)**
   (Unlicense / public domain)

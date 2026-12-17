@@ -1,0 +1,19 @@
+{
+  "id": "better_terrain",
+  "name": "MCP Extension: Better Terrain",
+  "version": "1.0.0",
+  "description": "MCP tool suite (25 tools) for Portponky's Better Terrain: terrains, categories, decoration, tile types with peering and symmetry, and terrain painting on TileMapLayer nodes.",
+  "author": "reaver961025",
+  "group": "better_terrain",
+  "group_description": "Better Terrain addon: terrains, categories, decoration, tile types with peering and symmetry, and terrain painting on layers",
+  "tools": 25,
+  "suite_script": "mcp_extensions/better_terrain_suite.gd",
+  "requires": {
+    "addon": "better-terrain",
+    "path": "res://addons/better-terrain",
+    "url": "https://github.com/Portponky/better-terrain"
+  },
+  "min_core_version": "2.0.0",
+  "repository": "https://github.com/reaver961025/godot-mcp-extensions",
+  "releases": "https://github.com/reaver961025/godot-mcp-extensions/releases"
+}
