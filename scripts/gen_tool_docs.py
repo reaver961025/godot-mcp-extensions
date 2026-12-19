@@ -417,9 +417,10 @@ GROUP_TITLES = {
                  "glosario. Los recursos de texto se editan directamente sobre los archivos; las variables viven "
                  "en los ajustes del proyecto. Responde `UNSUPPORTED` si Dialogic no está instalado."),
     "quest_weaver": ("extensión Nexus Quest Weaver",
-                     "Herramientas para **Nexus Quest Weaver**: blueprints de misión (.quest), objetivos, recompensas "
-                     "y estado en runtime. Los blueprints son recursos binarios, así que todo pasa por las clases de "
-                     "recurso del propio addon dentro del editor. Responde `UNSUPPORTED` si el addon no está instalado."),
+                     "Herramientas para **Nexus Quest Weaver** (`res://addons/quest_weaver`): blueprints de misión (.quest), "
+                     "objetivos, recompensas y estado en runtime. Los blueprints son recursos binarios, así que todo pasa por "
+                     "las clases de recurso del propio addon dentro del editor. Responde `UNSUPPORTED` si el addon no está "
+                     "instalado."),
 }
 
 
@@ -436,23 +437,57 @@ def params_table(tool):
         else:
             req = "no"
         desc = p["desc"] or "—"
-        rows.append("| `%s` | %s | %s | %s |" % (p["name"], p["type"], req, desc))
+        rows.append("| `%s` | %s | %s | %s |" % (p["name"], md_escape(p["type"]), req, desc))
     return "\n".join(rows)
 
 
-def compact_params(tool):
+# Markdown-safe type: pipes inside table cells must be escaped or they split the
+# cell. Unions like array<string|integer> become array de string\|integer.
+def md_escape(s):
+    return str(s).replace("|", "\\|")
+
+
+def md_type_raw(t, any_word):
+    t = md_escape(t)
+    if t == "any":
+        return any_word
+    m = re.match(r"^array<(.+)>$", t)
+    if m:
+        return "array de %s" % m.group(1)
+    m = re.match(r"^object\{\s*(.+)\s*\}$", t)
+    if m:
+        keys = ", ".join(k.strip().split(":")[0] for k in m.group(1).split(","))
+        return "object{%s}" % keys
+    return t
+
+
+# One params cell in the core-README convention: **bold** name = required,
+# " = value" = default, one param per line via <br>.
+def params_md(tool, lang="es"):
     params = tool_params(tool)
     if not params:
-        return "—"
+        return "— sin parámetros" if lang == "es" else "— no parameters"
     parts = []
     for p in params:
-        s = "`%s: %s`" % (p["name"], p["type"])
-        if p["required"]:
-            s += "**"
-        elif p["default"] is not None:
-            s += "=%s" % json.dumps(p["default"])
+        name = "**%s**" % p["name"] if p["required"] else p["name"]
+        t = md_type_raw(p["type"], "cualquier valor" if lang == "es" else "any value")
+        s = "%s: %s" % (name, t)
+        if p["default"] is not None and not p["required"]:
+            s += " = %s" % json.dumps(p["default"], ensure_ascii=False)
         parts.append(s)
-    return ", ".join(parts)
+    return "<br>".join(parts)
+
+
+MARKS_ES = {"read_only": "[lectura]", "idempotent": "[idempotente]", "destructive": "[destructiva]"}
+MARKS_EN = {"read_only": "[read-only]", "idempotent": "[idempotent]", "destructive": "[destructive]"}
+
+
+def marks(tool, table):
+    out = []
+    for k in ("read_only", "idempotent", "destructive"):
+        if tool[k]:
+            out.append(table[k])
+    return " " + " ".join("`%s`" % m for m in out) if out else ""
 
 
 def desc_es(tool, summaries):
@@ -549,43 +584,49 @@ def gen_addon_readme(ext_id, tools, summaries, manifest):
         "",
         "## Herramientas (%d)" % len(tools),
         "",
-        "Los nombres viajan con `_` en el cable (`quest.read` → `quest_read`). Tipos según el esquema JSON "
-        "que recibe el cliente; **negrita** = obligatorio, `=valor` = por defecto. Referencia completa con "
-        "descripción por parámetro: [docs/%s_tools.md](../../docs/%s_tools.md)." % (ext_id, ext_id),
+        "Los nombres viajan con `_` en el cable (`%s` → `%s`). Tipos según el esquema JSON "
+        "que recibe el cliente; **negrita** = obligatorio, `= valor` = por defecto. "
+        "`[lectura]` solo consulta, `[idempotente]` reintentable con los mismos argumentos, "
+        "`[destructiva]` irreversible. Referencia completa con "
+        "descripción por parámetro: [docs/%s_tools.md](../../docs/%s_tools.md)."
+        % (tools[0]["name"], tools[0]["wire"], ext_id, ext_id),
         "",
-        "| Herramienta | Parámetros (tipo) | Qué hace |",
+        "| Herramienta | Qué hace | Parámetros |",
         "| --- | --- | --- |",
     ]
     for t in tools:
-        lines.append("| `%s` | %s | %s |" % (t["wire"], compact_params(t), desc_es(t, summaries)))
+        lines.append("| `%s`%s | %s | %s |" % (t["wire"], marks(t, MARKS_ES), desc_es(t, summaries), params_md(t, "es")))
     lines.append("")
     return "\n".join(lines)
 
 
 def gen_fragment(ext_id, tools, summaries, manifest):
     lines = [
-        "**%d herramientas** — grupo a demanda `%s`. Tipos según el esquema JSON del catálogo; "
-        "**negrita** = obligatorio, `=valor` = por defecto."
+        "**%d herramientas** — grupo a demanda `%s`. `[lectura]` solo consulta, "
+        "`[idempotente]` reintentable con los mismos argumentos, `[destructiva]` irreversible. "
+        "Tipos según el esquema JSON del catálogo; **negrita** = obligatorio, `= valor` = por defecto."
         % (len(tools), ext_id),
         "",
-        "| Herramienta | Parámetros (tipo) | Qué hace |",
+        "| Herramienta | Qué hace | Parámetros |",
         "| --- | --- | --- |",
     ]
     for t in tools:
-        lines.append("| `%s` | %s | %s |" % (t["wire"], compact_params(t), desc_es(t, summaries)))
+        lines.append("| `%s`%s | %s | %s |" % (t["wire"], marks(t, MARKS_ES), desc_es(t, summaries), params_md(t, "es")))
     return "\n".join(lines) + "\n"
 
 
 def gen_fragment_en(ext_id, tools):
     lines = [
-        "**%d tools** — on-demand group `%s`. Types are the JSON schema types your client "
-        "receives in tools/list; **bold** = required, `=value` = default." % (len(tools), ext_id),
+        "**%d tools** — on-demand group `%s`. `[read-only]` queries only, "
+        "`[idempotent]` safe to retry with the same arguments, `[destructive]` irreversible. "
+        "Types are the JSON schema types your client receives in tools/list; **bold** = required, `= value` = default."
+        % (len(tools), ext_id),
         "",
-        "| Tool | Parameters (types) | Description |",
+        "| Tool | Description | Parameters |",
         "| --- | --- | --- |",
     ]
     for t in tools:
-        lines.append("| `%s` | %s | %s |" % (t["wire"], compact_params(t), t["description"]))
+        lines.append("| `%s`%s | %s | %s |" % (t["wire"], marks(t, MARKS_EN), t["description"], params_md(t, "en")))
     return "\n".join(lines) + "\n"
 
 

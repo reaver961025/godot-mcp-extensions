@@ -32,7 +32,7 @@ const FILL_LIMIT := 20000
 const PATH := {"type": "string", "description": "TileSet resource path (res://...tres or .res)"}
 const NODE := {"type": "string", "description": "TileMapLayer path relative to the root of the open scene; its TileSet is edited"}
 const TARGET := {"path": PATH, "node": NODE}
-const INDEX := {"type": "string", "description": "terrain index, or the (unique) name of a terrain (better_terrain.terrain_list)"}
+const INDEX := {"type": "string", "description": "terrain index, or the (unique) name of a terrain (better_terrain_terrain_list)"}
 const TILE_TYPE := {"type": "string", "description": "a terrain index or name, \"decoration\" (tiles that fill empty cells next to a terrain) or \"none\" (the tile belongs to no terrain)"}
 const TILE := {"source_id": {"type": "integer", "description": "atlas source id in the TileSet"},
         "x": {"type": "integer", "description": "tile column in the atlas source"}, "y": {"type": "integer", "description": "tile row in the atlas source"},
@@ -40,7 +40,25 @@ const TILE := {"source_id": {"type": "integer", "description": "atlas source id 
 const SAVE := {"type": "boolean", "default": true, "description": "write the TileSet back to its file (false = keep the change in memory only)"}
 const CATEGORIES := {"type": "array", "items": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
         "description": "categories this terrain matches as: category names or indexes (only terrains of type \"category\")"}
-const DIRECTIONS := {"type": "array", "items": {"type": "string"}, "description": "peering directions: right_side, bottom_right_corner, ... (better_terrain.read lists the valid ones)"}
+const DIRECTIONS := {"type": "array", "items": {"type": "string"}, "description": "peering directions: right_side, bottom_right_corner, ... (better_terrain_read lists the valid ones)"}
+const COLOR_OPT := {"type": "string", "description": "#rrggbb or a color name"}
+const CELLS_DESC := {"type": "array", "description": "cells as [[x, y], ...]"}
+const RECT_CELLS := {"type": "object", "description": "rect of cells {x, y, w, h} instead of a cell list", "properties": {
+                "x": {"type": "integer", "description": "left column of the rect"},
+                "y": {"type": "integer", "description": "top row of the rect"},
+                "w": {"type": "integer", "description": "width of the rect in tiles"},
+                "h": {"type": "integer", "description": "height of the rect in tiles"}},
+        "required": ["x", "y", "w", "h"]}
+const RECT_BLOCK := {"type": "object", "description": "block of tiles {x, y, w, h} instead of a single tile", "properties": {
+                "x": {"type": "integer", "description": "left column of the block"},
+                "y": {"type": "integer", "description": "top row of the block"},
+                "w": {"type": "integer", "description": "width of the block in tiles"},
+                "h": {"type": "integer", "description": "height of the block in tiles"}},
+        "required": ["x", "y", "w", "h"]}
+const X_DESC := {"type": "integer", "description": "column of the cell"}
+const Y_DESC := {"type": "integer", "description": "row of the cell"}
+const COORDS_DESC := {"type": "array", "items": {"type": "integer"}, "description": "cell as [x, y] instead of x and y"}
+const UPDATE_DESC := {"type": "boolean", "default": true, "description": "run the autotile solver over the painted cells and their neighbours"}
 
 
 func register(registry: MCPToolRegistry, _server: Node) -> void:
@@ -63,19 +81,27 @@ func register(registry: MCPToolRegistry, _server: Node) -> void:
 
         # -- terrains --
         registry.add("better_terrain.terrain_add", _terrain_add, g.call("Add a terrain to a TileSet and return its index. type: match_tiles (default), match_vertices or category; categories name the categories the terrain matches as. An icon is a resource path or {source_id, coord}.")
-                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "name": {"type": "string"},
+                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "name": {"type": "string", "description": "name of the new terrain"},
                         "color": {"type": "string", "description": "#rrggbb or a color name (a color is picked when omitted)"},
-                        "type": {"type": "string"}, "categories": CATEGORIES, "icon": {}, "move_to": {"type": "integer", "description": "insert at this index instead of the end"}, "save": SAVE},
+                        "type": {"type": "string", "description": "match_tiles (default), match_vertices or category"},
+                        "categories": CATEGORIES, "icon": {"description": "resource path or {\"source_id\": id, \"coord\": [x, y]}"},
+                        "move_to": {"type": "integer", "description": "insert at this index instead of the end"}, "save": SAVE},
                         "required": ["name"]}))
         registry.add("better_terrain.terrain_update", _terrain_update, g.call("Change a terrain: rename it, change its color or type, set the categories it matches as, give it an icon (null removes it) or move it to another index. Whatever is not passed stays as it is.")
-                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "index": INDEX, "name": {"type": "string"}, "color": {"type": "string"}, "type": {"type": "string"},
-                        "categories": CATEGORIES, "icon": {"description": "resource path, {source_id, coord} or null"}, "move_to": {"type": "integer"}, "save": SAVE}, "required": ["index"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "index": INDEX,
+                        "name": {"type": "string", "description": "new name of the terrain"}, "color": COLOR_OPT,
+                        "type": {"type": "string", "description": "match_tiles, match_vertices or category"},
+                        "categories": CATEGORIES, "icon": {"description": "resource path, {source_id, coord} or null"},
+                        "move_to": {"type": "integer", "description": "move the terrain to this index"}, "save": SAVE}, "required": ["index"]}))
         registry.add("better_terrain.terrain_swap", _terrain_swap, g.call("Swap the positions of two terrains; the tiles and rules that use them follow.")
                 .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "index": INDEX, "other": INDEX, "save": SAVE}, "required": ["index", "other"]}))
         registry.add("better_terrain.terrain_remove", _terrain_remove, g.call("Remove a terrain. The tiles that stood for it become plain tiles and the other terrains are renumbered.")
                 .mark_destructive().with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "index": INDEX, "save": SAVE}, "required": ["index"]}))
-        registry.add("better_terrain.decoration_update", _decoration_update, g.call("Change the built-in decoration (the name, color and icon shown for tiles that fill empty cells next to a terrain). Tiles become decoration tiles with better_terrain.tile_type_set.")
-                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE, "name": {"type": "string"}, "color": {"type": "string"},
+        registry.add("better_terrain.decoration_update", _decoration_update, g.call("Change the built-in decoration (the name, color and icon shown for tiles that fill empty cells next to a terrain). Tiles become decoration tiles with better_terrain_tile_type_set.")
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"path": PATH, "node": NODE,
+                        "name": {"type": "string", "description": "new name shown for the decoration"}, "color": COLOR_OPT,
                         "icon": {"description": "resource path, {source_id, coord} or null"}, "save": SAVE}}))
 
         # -- tiles --
@@ -84,48 +110,65 @@ func register(registry: MCPToolRegistry, _server: Node) -> void:
         registry.add("better_terrain.tile_get", _tile_get, g.call("Read one tile's Better Terrain data: the terrain it stands for, its peering directions and its symmetry.").mark_read_only()
                 .with_schema({"type": "object", "properties": tile_props, "required": tile_req}))
         registry.add("better_terrain.tile_type_set", _tile_type_set, g.call("Make tiles stand for a terrain (\"decoration\" for tiles that fill empty cells, \"none\" to take them out of every terrain). Pass x, y for one tile or rect = {x, y, w, h} for a block of tiles.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "alt_id": TILE["alt_id"], "x": TILE["x"], "y": TILE["y"],
-                        "rect": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "w": {"type": "integer"}, "h": {"type": "integer"}}, "required": ["x", "y", "w", "h"]},
+                        "rect": RECT_BLOCK,
                         "index": TILE_TYPE, "save": SAVE}, "required": ["path", "source_id", "index"]}))
         registry.add("better_terrain.tile_peering_add", _tile_peering_add, g.call("Add matching rules to a tile: in each listed direction the neighbouring cell must hold one of the given terrains. Tiles without rules fit anywhere.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "x": TILE["x"], "y": TILE["y"], "alt_id": TILE["alt_id"],
                         "peering": DIRECTIONS, "types": {"type": "array", "items": {"oneOf": [{"type": "string"}, {"type": "integer"}]}, "description": "terrain indexes or names that may sit in that direction; \"empty\" for an empty cell"}, "save": SAVE},
                         "required": tile_req + ["peering", "types"]}))
         registry.add("better_terrain.tile_peering_remove", _tile_peering_remove, g.call("Remove matching rules of a tile: the listed directions, either all of their terrains or only the given ones.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "x": TILE["x"], "y": TILE["y"], "alt_id": TILE["alt_id"],
-                        "peering": DIRECTIONS, "types": {"type": "array"}, "save": SAVE}, "required": tile_req + ["peering"]}))
+                        "peering": DIRECTIONS, "types": {"type": "array", "description": "remove only these terrains from the listed directions; all of them when omitted"}, "save": SAVE}, "required": tile_req + ["peering"]}))
         registry.add("better_terrain.tile_peering_set", _tile_peering_set, g.call("Replace every matching rule of a tile: peering = {\"right_side\": [\"Grass\"], \"bottom_side\": [\"Grass\"]} (directions left out have no rule).")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "x": TILE["x"], "y": TILE["y"], "alt_id": TILE["alt_id"],
                         "peering": {"type": "object", "description": "direction -> array of terrain indexes or names"}, "save": SAVE}, "required": tile_req + ["peering"]}))
         registry.add("better_terrain.tile_symmetry_set", _tile_symmetry_set, g.call("Set how a tile may be mirrored or rotated when it is placed: none, mirror, flip, reflect, rotate_clockwise, rotate_counter_clockwise, rotate_180, rotate_all or all.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "x": TILE["x"], "y": TILE["y"], "alt_id": TILE["alt_id"],
-                        "symmetry": {"type": "string"}, "save": SAVE}, "required": tile_req + ["symmetry"]}))
+                        "symmetry": {"type": "string", "description": "none, mirror, flip, reflect, rotate_clockwise, rotate_counter_clockwise, rotate_180, rotate_all or all"}, "save": SAVE}, "required": tile_req + ["symmetry"]}))
         registry.add("better_terrain.assign_blob", _assign_blob, g.call("Make a block of tiles (rect = {x, y, w, h}, 2x2 or 3x3) the autotile of one terrain: every tile gets the matching rules of its place in the block (centre, edge, corner), so the solver picks the right tile. Works for match_tiles and match_vertices terrains.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH, "source_id": TILE["source_id"], "alt_id": TILE["alt_id"],
-                        "rect": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "w": {"type": "integer"}, "h": {"type": "integer"}}, "required": ["x", "y", "w", "h"]},
+                        "rect": RECT_BLOCK,
                         "index": INDEX, "save": SAVE}, "required": ["path", "source_id", "rect", "index"]}))
 
         # -- painting --
         registry.add("better_terrain.cell_get", _cell_get, live.call("Read the terrain of one cell of a layer: the terrain index or empty / non_terrain, and the tile it holds.").mark_read_only()
-                .with_schema({"type": "object", "properties": {"node": NODE, "x": {"type": "integer"}, "y": {"type": "integer"}, "coords": {"type": "array", "items": {"type": "integer"}}}, "required": ["node"]}))
+                .with_schema({"type": "object", "properties": {"node": NODE, "x": X_DESC, "y": Y_DESC, "coords": COORDS_DESC}, "required": ["node"]}))
         registry.add("better_terrain.cells_read", _cells_read, live.call("List the used cells of a layer with the terrain each one holds (optionally inside a rect).").mark_read_only()
-                .with_schema({"type": "object", "properties": {"node": NODE, "rect": {"type": "object"}, "limit": {"type": "integer", "default": CELL_LIMIT}}, "required": ["node"]}))
+                .with_schema({"type": "object", "properties": {"node": NODE, "rect": RECT_CELLS,
+                        "limit": {"type": "integer", "default": CELL_LIMIT, "description": "stop after this many cells"}}, "required": ["node"]}))
         registry.add("better_terrain.cell_set", _cell_set, live.call("Paint one cell with a terrain (\"decoration\" or an empty cell with -1 / \"empty\"); the autotile solver runs over the cell and its neighbours unless update is false.")
-                .with_schema({"type": "object", "properties": {"node": NODE, "x": {"type": "integer"}, "y": {"type": "integer"}, "coords": {"type": "array", "items": {"type": "integer"}},
-                        "index": {"type": "string", "description": "terrain index or name; -1 / \"empty\" erases the cell"}, "update": {"type": "boolean", "default": true}}, "required": ["node", "index"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"node": NODE, "x": X_DESC, "y": Y_DESC, "coords": COORDS_DESC,
+                        "index": {"type": "string", "description": "terrain index or name; -1 / \"empty\" erases the cell"}, "update": UPDATE_DESC}, "required": ["node", "index"]}))
         registry.add("better_terrain.cells_set", _cells_set, live.call("Paint cells with a terrain (cells = [[x, y], ...] or rect = {x, y, w, h}); the autotile solver runs over them and their neighbours unless update is false.")
-                .with_schema({"type": "object", "properties": {"node": NODE, "cells": {"type": "array"}, "rect": {"type": "object"},
-                        "index": {"type": "string", "description": "terrain index or name; -1 / \"empty\" erases the cells"}, "update": {"type": "boolean", "default": true}}, "required": ["node", "index"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"node": NODE, "cells": CELLS_DESC, "rect": RECT_CELLS,
+                        "index": {"type": "string", "description": "terrain index or name; -1 / \"empty\" erases the cells"}, "update": UPDATE_DESC}, "required": ["node", "index"]}))
         registry.add("better_terrain.cells_replace", _cells_replace, live.call("Change cells that already show a tile of another terrain into the same shape of the given terrain (a grass edge becomes a stone edge), without running the solver.")
-                .with_schema({"type": "object", "properties": {"node": NODE, "cells": {"type": "array"}, "rect": {"type": "object"}, "index": INDEX}, "required": ["node", "index"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"node": NODE, "cells": CELLS_DESC, "rect": RECT_CELLS, "index": INDEX}, "required": ["node", "index"]}))
         registry.add("better_terrain.fill", _fill, live.call("Flood-fill from a cell: every cell connected to it that holds the same terrain gets the new terrain, then the solver runs over the filled area.")
-                .with_schema({"type": "object", "properties": {"node": NODE, "x": {"type": "integer"}, "y": {"type": "integer"}, "index": {"type": "string"},
-                        "max_cells": {"type": "integer", "default": FILL_LIMIT}, "update": {"type": "boolean", "default": true}}, "required": ["node", "x", "y", "index"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"node": NODE,
+                        "x": {"type": "integer", "description": "column of the cell the flood fill starts from"},
+                        "y": {"type": "integer", "description": "row of the cell the flood fill starts from"},
+                        "index": {"type": "string", "description": "terrain index or name to fill with; -1 / \"empty\" erases"},
+                        "max_cells": {"type": "integer", "default": FILL_LIMIT, "description": "abort when the fill would touch more than this many cells"},
+                        "update": UPDATE_DESC}, "required": ["node", "x", "y", "index"]}))
         registry.add("better_terrain.update", _update, live.call("Run the Better Terrain solver on cells (cells = [[x, y], ...] or rect), or on the whole layer when neither is given.")
-                .with_schema({"type": "object", "properties": {"node": NODE, "cells": {"type": "array"}, "rect": {"type": "object"}}, "required": ["node"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"node": NODE, "cells": CELLS_DESC, "rect": RECT_CELLS}, "required": ["node"]}))
 
         # -- files --
         registry.add("better_terrain.save", _save, g.call("Write a TileSet resource to disk after edits made with save = false.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {"path": PATH}, "required": ["path"]}))
 
         # Names of the tools before this suite was reorganised: they still answer
@@ -208,7 +251,7 @@ func _open(params: Dictionary) -> Dictionary:
                         return l
                 var layer: TileMapLayer = l["node"]
                 if layer.tile_set == null:
-                        return _fail("INVALID_STATE", "the layer has no TileSet: assign one with tilemap.layer_update (tile_set)")
+                        return _fail("INVALID_STATE", "the layer has no TileSet: assign one with tilemap_layer_update (tile_set)")
                 return {"ok": true, "ts": layer.tile_set, "path": String(layer.tile_set.resource_path), "layer": layer}
         return _bad(MCPDataUtil.parse_error("pass path (a TileSet resource) or node (a TileMapLayer of the open scene)"))
 
@@ -221,7 +264,7 @@ func _finish(open: Dictionary, params: Dictionary, data: Dictionary) -> Dictiona
         var save := bool(params.get("save", true))
         data["saved"] = false
         if not save:
-                data["note"] = "kept in memory (save = false); write it with better_terrain.save before closing the editor"
+                data["note"] = "kept in memory (save = false); write it with better_terrain_save before closing the editor"
         elif path.is_empty():
                 data["note"] = "the TileSet is embedded in a scene file and was changed in memory; save the scene to keep the change"
         else:
@@ -259,7 +302,7 @@ func _kind(e: Dictionary, raw, what: String) -> Dictionary:
                 return _bad(MCPDataUtil.parse_error("%s must be match_tiles, match_vertices or category" % what))
         var wanted := String(raw).strip_edges().to_lower()
         if wanted == "decoration":
-                return _fail("INVALID_PARAMS", "decoration is a single built-in terrain: mark tiles as decoration with better_terrain.tile_type_set (index \"decoration\") and name it with better_terrain.decoration_update")
+                return _fail("INVALID_PARAMS", "decoration is a single built-in terrain: mark tiles as decoration with better_terrain_tile_type_set (index \"decoration\") and name it with better_terrain_decoration_update")
         if not kinds.has(wanted):
                 return _bad(MCPDataUtil.parse_error("%s must be match_tiles, match_vertices or category" % what))
         return {"ok": true, "value": int(kinds[wanted])}
@@ -271,7 +314,7 @@ func _terrain_index(bt: Node, ts: TileSet, raw, what: String) -> Dictionary:
         if MCPDataUtil._is_num(raw):
                 var i := int(raw)
                 if i < -1 or i >= count:
-                        return _fail("NOT_FOUND", "the TileSet has no terrain with index %d (better_terrain.terrain_list)" % i)
+                        return _fail("NOT_FOUND", "the TileSet has no terrain with index %d (better_terrain_terrain_list)" % i)
                 return {"ok": true, "value": i}
         if typeof(raw) != TYPE_STRING or String(raw).strip_edges().is_empty():
                 return _bad(MCPDataUtil.parse_error("%s must be a terrain index or name" % what))
@@ -283,7 +326,7 @@ func _terrain_index(bt: Node, ts: TileSet, raw, what: String) -> Dictionary:
                                 return _fail("INVALID_PARAMS", "several terrains are called \"%s\"; use the index" % wanted)
                         found = i
         if found < 0:
-                return _fail("NOT_FOUND", "the TileSet has no terrain named \"%s\" (better_terrain.terrain_list)" % wanted)
+                return _fail("NOT_FOUND", "the TileSet has no terrain named \"%s\" (better_terrain_terrain_list)" % wanted)
         return {"ok": true, "value": found}
 
 
@@ -394,7 +437,7 @@ func _atlas(ts: TileSet, params: Dictionary) -> Dictionary:
                 return _bad(MCPDataUtil.parse_error("source_id must be the id of an atlas source of the TileSet"))
         var sid := int(params["source_id"])
         if not ts.has_source(sid):
-                return _fail("NOT_FOUND", "the TileSet has no source with id %d (tileset.read lists them)" % sid)
+                return _fail("NOT_FOUND", "the TileSet has no source with id %d (tileset_read lists them)" % sid)
         var source = ts.get_source(sid)
         if not (source is TileSetAtlasSource):
                 return _bad(MCPDataUtil.parse_error("source %d is a %s; this tool needs an atlas source" % [sid, source.get_class()]))
@@ -411,7 +454,7 @@ func _tile(source: TileSetAtlasSource, sid: int, params: Dictionary) -> Dictiona
                 if base != coords and source.has_tile(base):
                         return _fail("NOT_FOUND", "(%d, %d) belongs to the %dx%d tile at (%d, %d); address a tile by its top-left cell" % [
                                 coords.x, coords.y, source.get_tile_size_in_atlas(base).x, source.get_tile_size_in_atlas(base).y, base.x, base.y])
-                return _fail("NOT_FOUND", "no tile at (%d, %d) in source %d (tileset.tiles_list, tileset.tile_create)" % [coords.x, coords.y, sid])
+                return _fail("NOT_FOUND", "no tile at (%d, %d) in source %d (tileset_tiles_list, tileset_tile_create)" % [coords.x, coords.y, sid])
         var alt := int(params.get("alt_id", 0))
         if not source.has_alternative_tile(coords, alt):
                 return _fail("NOT_FOUND", "tile (%d, %d) has no alternative with id %d" % [coords.x, coords.y, alt])
@@ -451,9 +494,9 @@ func _valid_bits(bt: Node, ts: TileSet, kind: int) -> Array:
 func _tile_bits(bt: Node, ts: TileSet, e: Dictionary, td: TileData) -> Dictionary:
         var index := int(bt.get_tile_terrain_type(td))
         if index == -2:
-                return _fail("INVALID_STATE", "the tile belongs to no terrain; give it one with better_terrain.tile_type_set first")
+                return _fail("INVALID_STATE", "the tile belongs to no terrain; give it one with better_terrain_tile_type_set first")
         if index >= int(bt.terrain_count(ts)):
-                return _fail("INVALID_STATE", "the terrain this tile stood for was removed; give it one again with better_terrain.tile_type_set")
+                return _fail("INVALID_STATE", "the terrain this tile stood for was removed; give it one again with better_terrain_tile_type_set")
         var kind := int(e["types"]["DECORATION"])
         if index >= 0:
                 kind = int(bt.get_terrain(ts, index)["type"])
@@ -594,7 +637,7 @@ func _layer(params: Dictionary) -> Dictionary:
                 return l
         var layer: TileMapLayer = l["node"]
         if layer.tile_set == null:
-                return _fail("INVALID_STATE", "the layer has no TileSet: assign one with tilemap.layer_update (tile_set)")
+                return _fail("INVALID_STATE", "the layer has no TileSet: assign one with tilemap_layer_update (tile_set)")
         return {"ok": true, "layer": layer}
 
 
@@ -648,7 +691,7 @@ func _paintable(bt: Node, ts: TileSet, index: int) -> Dictionary:
         for entry in _tiles(ts):
                 if int(bt.get_tile_terrain_type(entry["td"])) == index:
                         return {"ok": true}
-        return _fail("INVALID_STATE", "no tile stands for terrain %d, so nothing could be painted; assign tiles with better_terrain.tile_type_set (or better_terrain.assign_blob) first" % index)
+        return _fail("INVALID_STATE", "no tile stands for terrain %d, so nothing could be painted; assign tiles with better_terrain_tile_type_set (or better_terrain_assign_blob) first" % index)
 
 
 func _cell_out(bt: Node, ts: TileSet, layer: TileMapLayer, coords: Vector2i) -> Dictionary:
@@ -1170,7 +1213,7 @@ func _tile_symmetry_set(params: Dictionary) -> Dictionary:
         if not e["symmetries"].has(wanted):
                 return _bad(MCPDataUtil.parse_error("symmetry must be one of: %s" % ", ".join(e["symmetries"].keys())))
         if int(bt.get_tile_terrain_type(td)) == -2:
-                return _fail("INVALID_STATE", "the tile belongs to no terrain; give it one with better_terrain.tile_type_set first")
+                return _fail("INVALID_STATE", "the tile belongs to no terrain; give it one with better_terrain_tile_type_set first")
         if not bt.set_tile_symmetry_type(ts, td, int(e["symmetries"][wanted])):
                 return _fail("INVALID_STATE", "Better Terrain refused the symmetry for this tile")
         return _finish(open, params, {"tile": _tile_out(bt, ts, e, entry)})
@@ -1193,7 +1236,7 @@ func _assign_blob(params: Dictionary) -> Dictionary:
                 return ref
         var index := int(ref["value"])
         if index < 0:
-                return _fail("INVALID_PARAMS", "decoration tiles have no place in a blob; set them one by one with better_terrain.tile_type_set")
+                return _fail("INVALID_PARAMS", "decoration tiles have no place in a blob; set them one by one with better_terrain_tile_type_set")
         var kind := int(bt.get_terrain(ts, index)["type"])
         if kind == int(e["types"]["CATEGORY"]):
                 return _fail("INVALID_STATE", "terrain %d is a category: it only groups terrains for matching rules and holds no tiles" % index)

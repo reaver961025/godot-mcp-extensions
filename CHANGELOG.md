@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.2.0 — extensions 1.1.0 — 2026-12-19
+
+Meticulous docs pass over the three suites, rebuilt from ground truth, plus
+real bug fixes found while auditing every tool against the upstream addons:
+
+- **Every parameter of the 47 tools is now described in the schema itself**
+  (73 parameters had no description at all: all of Dialogic's, most of Quest
+  Weaver's and a third of Better Terrain's). The descriptions travel inside
+  `inputSchema`, so MCP clients see them in `tools/list`; docs just mirror
+  them.
+- **Every tool carries its retry hint** — `mark_read_only` /
+  `mark_idempotent` / `mark_destructive` — and the README/docs/tables show
+  them as `[lectura]`/`[read-only]`, `[idempotente]`/`[idempotent]`,
+  `[destructiva]`/`[destructive]`.
+- **README.md + README.en.md rewritten** to the core repo's standard: only
+  the current protocol revision is referenced (**MCP 2026-07-28**), every
+  tool table is generated from the suites (`scripts/build_readme.py`,
+  wired into CI), each section carries keywords, response envelope, error
+  codes and a copy-paste agent recipe, and CI now fails if the READMEs and
+  the code drift apart.
+- **quest_weaver — five real bugs fixed** (the suite could not work at
+  all against upstream 1.5.0):
+  - `_has_qw()` used `ResourceLoader.exists()` on `plugin.cfg`, which is a
+    plain config file and always answers false — every guarded tool answered
+    `UNSUPPORTED`. Now it checks the file system, like the Dialogic suite.
+  - Four node script paths pointed at folders that do not exist upstream:
+    `start_node` (`nodes/flow/…` → `nodes/common/start_node/…`),
+    `set_variable_node` (`nodes/action/…` → `nodes/logic/…`),
+    `event_listener_node` (`nodes/event/…` → `nodes/flow/…`) and
+    `comment_node` (`nodes/utility/…` → `nodes/common/comment/…`).
+  - `quest_add_task` set a `description` property that TaskNodeResource
+    does not have (hard runtime error). The parameter is gone; each
+    objective now takes `{id, description, trigger_type, requirements,
+    trigger_params}` and the placeholder objective auto-created by the
+    node's `_init()` is dropped when the caller brings their own.
+  - `quest_set_rewards` assigned a plain JSON array to the typed
+    `Array[Dictionary]` rewards (runtime error risk); it now validates and
+    copies element by element.
+  - The manifest required the addon at `res://addons/godot_nexus_quest_weaver`
+    while upstream installs at `res://addons/quest_weaver` (fixed in
+    `mcp_extension.json` and everywhere in the docs).
+- **dialogic — glossary fixes**: `dialogic_add_glossary_entry` ignored its
+  `key` parameter (the entry was keyed by `name` alone); now `key` is the
+  trigger word, `name` the display title, and duplicate keys answer
+  `ALREADY_EXISTS` instead of a bare `{"success": false}`.
+  `dialogic_list_glossary` crashed on glossaries using aliases (entries
+  values can be alias strings, not dictionaries); it now skips them and
+  also reports the `title` field.
+- **Doc generator hardening**: union types like `array<string|integer>` used
+  to break every markdown table they touched (the pipe splits cells); types
+  are now escaped and rendered as `array de string\|integer`, matching the
+  core repo's convention. The addon READMEs no longer show a Quest Weaver
+  example under Dialogic.
+- No tool was renamed and no tool was added: 25 + 11 + 11.
+
 ## 1.1.0 — 2026-12-18
 
 The pack became a set of **individual, separately installable extensions**:

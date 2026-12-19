@@ -23,41 +23,67 @@ func register(registry: MCPToolRegistry, _server: Node) -> void:
                         ["quest", "objective", "mission", "task", "rpg"])
 
         registry.add("quest.list", _list, g.call("List quest blueprints (.quest files) with their quest ids and titles.").mark_read_only()
-                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://quests"}}}))
+                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://quests",
+                        "description": "folder to scan for .quest files (res:// path, scanned recursively)"}}}))
         registry.add("quest.read", _read, g.call("Read a quest blueprint: context node (id, title, description, rewards, type), graph nodes and connections.").mark_read_only()
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}))
-        registry.add("quest.create", _create, g.call("Create a new quest blueprint with a context node (MAIN or SIDE quest type) and a Start node.")
+                .with_schema({"type": "object", "properties": {"path": {"type": "string",
+                        "description": "quest blueprint to read (a .quest resource path)"}}, "required": ["path"]}))
+        registry.add("quest.create", _create, g.call("Create a new quest blueprint with a context node (MAIN or SIDE quest type) and a Start node; writes the .quest file to disk. Calling it again with the same arguments rewrites the same blueprint.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "quest_id": {"type": "string"},
-                        "title": {"type": "string"}, "description": {"type": "string"},
-                        "main": {"type": "boolean", "default": false}},
+                        "path": {"type": "string", "description": "where to save the blueprint (a .quest resource path; parent folders are created)"},
+                        "quest_id": {"type": "string", "description": "unique id of the quest in the game"},
+                        "title": {"type": "string", "description": "player-facing quest title"},
+                        "description": {"type": "string", "description": "quest description shown to the player"},
+                        "main": {"type": "boolean", "default": false, "description": "true for a MAIN quest, false for a SIDE quest"}},
                         "required": ["path", "quest_id", "title"]}))
-        registry.add("quest.set_info", _set_info, g.call("Update a quest's id, title or description.")
+        registry.add("quest.set_info", _set_info, g.call("Update a quest's id, title or description; write the file with quest_save afterwards. Whatever is not passed stays as it is.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "title": {"type": "string"},
-                        "description": {"type": "string"}, "quest_id": {"type": "string"}},
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "title": {"type": "string", "description": "new player-facing title"},
+                        "description": {"type": "string", "description": "new quest description"},
+                        "quest_id": {"type": "string", "description": "new unique quest id"}},
                         "required": ["path"]}))
-        registry.add("quest.add_task", _add_task, g.call("Add a Task node with objectives. Objective trigger: MANUAL=0, ITEM_COLLECT=1, LOCATION_ENTER=2, INTERACT=3, KILL=4.")
+        registry.add("quest.add_task", _add_task, g.call("Add a Task node (a list of objectives to complete) to the quest graph; write the file with quest_save afterwards. Adding a node with an existing id replaces it.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "task_id": {"type": "string"}, "description": {"type": "string"},
-                        "objectives": {"type": "array", "description": "[{id, trigger_type, requirements, trigger_params}]"}},
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "task_id": {"type": "string", "description": "id of the new node (unique in the graph; quest.connect uses it)"},
+                        "objectives": {"type": "array", "description": "objectives as [{id, description, trigger_type, requirements, trigger_params}]; trigger_type: MANUAL=0, ITEM_COLLECT=1, LOCATION_ENTER=2, INTERACT=3, KILL=4; requirements = {item or enemy id: count} for ITEM_COLLECT and KILL, trigger_params = {location_id} for LOCATION_ENTER and {target_path} for INTERACT"}},
                         "required": ["path", "task_id"]}))
-        registry.add("quest.add_node", _add_node, g.call("Add a flow node: branch, random, parallel, synchronize, event_listener, set_variable, jump, anchor, comment.")
+        registry.add("quest.add_node", _add_node, g.call("Add a flow node: branch, random, parallel, synchronize, event_listener, set_variable, jump, anchor, comment. Adding a node with an existing id replaces it.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "node_type": {"type": "string"}, "node_id": {"type": "string"},
-                        "properties": {"type": "object"}},
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "node_type": {"type": "string", "description": "branch, random, parallel, synchronize, event_listener, set_variable, jump, anchor or comment"},
+                        "node_id": {"type": "string", "description": "id of the new node (unique in the graph; quest.connect uses it)"},
+                        "properties": {"type": "object", "description": "extra node properties to set; only properties the node type really has are applied, the rest are ignored"}},
                         "required": ["path", "node_type", "node_id"]}))
-        registry.add("quest.connect", _connect, g.call("Connect two nodes (from output port to input port).")
+        registry.add("quest.connect", _connect, g.call("Connect two nodes (from an output port to an input port). Connecting the same ports twice changes nothing.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "from": {"type": "string"}, "from_port": {"type": "integer", "default": 0},
-                        "to": {"type": "string"}, "to_port": {"type": "integer", "default": 0}},
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "from": {"type": "string", "description": "id of the source node"},
+                        "from_port": {"type": "integer", "default": 0, "description": "output port on the source node (0 unless the node has several outputs)"},
+                        "to": {"type": "string", "description": "id of the destination node"},
+                        "to_port": {"type": "integer", "default": 0, "description": "input port on the destination node"}},
                         "required": ["path", "from", "to"]}))
-        registry.add("quest.remove_node", _remove_node, g.call("Remove a node (and its connections) from the graph.").mark_destructive()
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}, "node_id": {"type": "string"}}, "required": ["path", "node_id"]}))
-        registry.add("quest.set_rewards", _set_rewards, g.call("Set the quest's rewards array (list of {label, amount} or free-form dictionaries).")
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}, "rewards": {"type": "array"}}, "required": ["path", "rewards"]}))
+        registry.add("quest.remove_node", _remove_node, g.call("Remove a node (and its connections) from the graph; write the file with quest_save afterwards.").mark_destructive()
+                .with_schema({"type": "object", "properties": {
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "node_id": {"type": "string", "description": "id of the node to remove"}},
+                        "required": ["path", "node_id"]}))
+        registry.add("quest.set_rewards", _set_rewards, g.call("Set the quest's rewards array (list of {label, amount} or free-form dictionaries); write the file with quest_save afterwards.")
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {
+                        "path": {"type": "string", "description": "quest blueprint to edit (a .quest resource path)"},
+                        "rewards": {"type": "array", "description": "rewards as dictionaries, e.g. [{\"label\": \"Gold\", \"amount\": 100}]"}},
+                        "required": ["path", "rewards"]}))
         registry.add("quest.save", _save, g.call("Save a quest blueprint after edits (also rescans so the editor graph updates).")
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}))
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {"path": {"type": "string",
+                        "description": "quest blueprint to save (a .quest resource path)"}}, "required": ["path"]}))
         registry.add("quest.get_state", _get_state, g.call("Read live quest state (requires the game running with a QuestController): available/active/completed/failed quests.")
                 .mark_read_only())
 
@@ -65,7 +91,10 @@ func register(registry: MCPToolRegistry, _server: Node) -> void:
 # ---- helpers ------------------------------------------------------------
 
 func _has_qw() -> bool:
-        return ResourceLoader.exists("res://addons/quest_weaver/plugin.cfg")
+        # plugin.cfg is a plain config file, not a loadable resource —
+        # ResourceLoader.exists() answers false for it even when Quest Weaver
+        # is installed, so check the file system instead.
+        return FileAccess.file_exists("res://addons/quest_weaver/plugin.cfg")
 
 
 func _fail_no_qw() -> Dictionary:
@@ -186,7 +215,7 @@ func _create(params: Dictionary) -> Dictionary:
                 ctx.quest_type = 0
         else:
                 ctx.quest_type = 1
-        var start = _qw_script("nodes/flow/start_node/start_node_resource.gd").new()
+        var start = _qw_script("nodes/common/start_node/start_node_resource.gd").new()
         start.id = "start"
         graph.add_node(ctx)
         graph.add_node(start)
@@ -222,13 +251,15 @@ func _add_task(params: Dictionary) -> Dictionary:
                 return {"success": false, "error": "quest not found", "code": "NOT_FOUND"}
         var task = _qw_script("nodes/action/task_node/task_node_resource.gd").new()
         task.id = String(params["task_id"])
-        if params.has("description"):
-                task.description = String(params["description"])
         var objective_script = _qw_script("editor/conditions/objective_resource.gd")
-        if typeof(params.get("objectives")) == TYPE_ARRAY:
+        if typeof(params.get("objectives")) == TYPE_ARRAY and not (params["objectives"] as Array).is_empty():
+                # TaskNodeResource._init() plants one placeholder objective when
+                # the task starts empty; drop it when the caller brings their own.
+                task.objectives.clear()
                 for o in params["objectives"]:
                         var obj = objective_script.new()
                         obj.id = String(o.get("id", ""))
+                        obj.description = String(o.get("description", ""))
                         obj.trigger_type = int(o.get("trigger_type", 0))
                         if typeof(o.get("requirements")) == TYPE_DICTIONARY:
                                 obj.requirements = o["requirements"]
@@ -236,7 +267,7 @@ func _add_task(params: Dictionary) -> Dictionary:
                                 obj.trigger_params = o["trigger_params"]
                         task.objectives.append(obj)
         graph.add_node(task)
-        return {"success": true, "node": task.id}
+        return {"success": true, "node": task.id, "objectives": task.objectives.size()}
 
 
 func _add_node(params: Dictionary) -> Dictionary:
@@ -250,11 +281,11 @@ func _add_node(params: Dictionary) -> Dictionary:
                 "random": "nodes/flow/random_node/random_node_resource.gd",
                 "parallel": "nodes/flow/parallel_node/parallel_node_resource.gd",
                 "synchronize": "nodes/flow/synchronize_node/synchronize_node_resource.gd",
-                "event_listener": "nodes/event/event_listener_node/event_listener_node_resource.gd",
-                "set_variable": "nodes/action/set_variable_node/set_variable_node_resource.gd",
+                "event_listener": "nodes/flow/event_listener_node/event_listener_node_resource.gd",
+                "set_variable": "nodes/logic/set_variable_node/set_variable_node_resource.gd",
                 "jump": "nodes/flow/jump_node/jump_node_resource.gd",
                 "anchor": "nodes/flow/anchor_node/anchor_node_resource.gd",
-                "comment": "nodes/utility/comment_node/comment_node_resource.gd",
+                "comment": "nodes/common/comment/comment_node_resource.gd",
         }
         var rel: String = type_map.get(String(params["node_type"]), "")
         if rel.is_empty():
@@ -303,11 +334,21 @@ func _set_rewards(params: Dictionary) -> Dictionary:
         var graph = _load_graph(_res(params["path"]))
         if graph == null:
                 return {"success": false, "error": "quest not found", "code": "NOT_FOUND"}
+        if typeof(params.get("rewards")) != TYPE_ARRAY:
+                return {"success": false, "error": "rewards must be an array of dictionaries ({label, amount} or free-form)", "code": "INVALID_PARAMS"}
         var ctx := _context_of(graph)
         if ctx == null:
                 return {"success": false, "error": "quest has no context node", "code": "INVALID_STATE"}
-        ctx.rewards = params["rewards"]
-        return {"success": true}
+        # rewards is a typed Array[Dictionary]: build it element by element so
+        # plain JSON arrays cannot fail the assignment.
+        var rewards: Array[Dictionary] = []
+        for i in (params["rewards"] as Array).size():
+                var r = params["rewards"][i]
+                if typeof(r) != TYPE_DICTIONARY:
+                        return {"success": false, "error": "rewards[%d] is not a dictionary" % i, "code": "INVALID_PARAMS"}
+                rewards.append(r)
+        ctx.rewards = rewards
+        return {"success": true, "count": rewards.size()}
 
 
 func _save(params: Dictionary) -> Dictionary:

@@ -21,29 +21,45 @@ func register(registry: MCPToolRegistry, _server: Node) -> void:
                         ["dialogue", "dialog", "conversation", "vn", "visual novel", "cutscene"])
 
         registry.add("dialogic.list_timelines", _list_timelines, g.call("List Dialogic timelines (.dtl files).").mark_read_only()
-                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://"}}}))
+                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://",
+                        "description": "folder to scan for .dtl files (res:// path, scanned recursively)"}}}))
         registry.add("dialogic.read_timeline", _read_timeline, g.call("Read a timeline (.dtl) text with line numbers.").mark_read_only()
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}))
-        registry.add("dialogic.write_timeline", _write_timeline, g.call("Write a timeline (.dtl). One event per line; join/leave/text events, choices indented with tabs.")
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}))
-        registry.add("dialogic.list_characters", _list_characters, g.call("List Dialogic characters (.dch files).").mark_read_only()
-                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://"}}}))
-        registry.add("dialogic.read_character", _read_character, g.call("Read a character (.dch): display name, color, portraits, description.").mark_read_only()
-                .with_schema({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}))
-        registry.add("dialogic.create_character", _create_character, g.call("Create a character (.dch) with display name, color and optional portrait image.")
+                .with_schema({"type": "object", "properties": {"path": {"type": "string",
+                        "description": "timeline file to read (a .dtl resource path)"}}, "required": ["path"]}))
+        registry.add("dialogic.write_timeline", _write_timeline, g.call("Write a timeline (.dtl). One event per line; join/leave/text events, choices indented with tabs. Replaces the whole file.")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "display_name": {"type": "string"},
-                        "color": {"type": "string"}, "portrait_image": {"type": "string"}},
+                        "path": {"type": "string", "description": "timeline file to write (a .dtl resource path; parent folders are created)"},
+                        "content": {"type": "string", "description": "full timeline text, one event per line (overwrites whatever the file held)"}},
+                        "required": ["path", "content"]}))
+        registry.add("dialogic.list_characters", _list_characters, g.call("List Dialogic characters (.dch files).").mark_read_only()
+                .with_schema({"type": "object", "properties": {"dir": {"type": "string", "default": "res://",
+                        "description": "folder to scan for .dch files (res:// path, scanned recursively)"}}}))
+        registry.add("dialogic.read_character", _read_character, g.call("Read a character (.dch): display name, color, portraits, description.").mark_read_only()
+                .with_schema({"type": "object", "properties": {"path": {"type": "string",
+                        "description": "character resource to read (a .dch path)"}}, "required": ["path"]}))
+        registry.add("dialogic.create_character", _create_character, g.call("Create a character (.dch) with display name, color and optional portrait image; overwrites an existing file at the same path.")
+                .mark_idempotent()
+                .with_schema({"type": "object", "properties": {
+                        "path": {"type": "string", "description": "where to save the character (a .dch path; parent folders are created)"},
+                        "display_name": {"type": "string", "description": "name shown in dialogue text and the editor"},
+                        "color": {"type": "string", "description": "#rrggbb or a color name for the character's name label"},
+                        "portrait_image": {"type": "string", "description": "image to add as the Default portrait (a res:// image path)"}},
                         "required": ["path", "display_name"]}))
         registry.add("dialogic.get_variables", _get_variables, g.call("Read the Dialogic variables dictionary defined in project settings.").mark_read_only())
         registry.add("dialogic.set_variable", _set_variable, g.call("Set a default Dialogic variable (a dotted path creates nested dictionaries).")
-                .with_schema({"type": "object", "properties": {"name": {"type": "string"}, "value": {}}, "required": ["name", "value"]}))
-        registry.add("dialogic.list_styles", _list_styles, g.call("List Dialogic styles (.tres files with a dialogic_style script).").mark_read_only())
-        registry.add("dialogic.list_glossary", _list_glossary, g.call("List glossary files and their entries (name, title, text).").mark_read_only())
-        registry.add("dialogic.add_glossary_entry", _add_glossary, g.call("Add an entry to a glossary (.tres).")
+                .mark_idempotent()
                 .with_schema({"type": "object", "properties": {
-                        "path": {"type": "string"}, "key": {"type": "string"},
-                        "name": {"type": "string"}, "text": {"type": "string"}},
+                        "name": {"type": "string", "description": "variable name, or a dotted path like player.hp for nested dictionaries"},
+                        "value": {"description": "the default value to store (any JSON value)"}}, "required": ["name", "value"]}))
+        registry.add("dialogic.list_styles", _list_styles, g.call("List Dialogic styles (.tres files with a dialogic_style script).").mark_read_only())
+        registry.add("dialogic.list_glossary", _list_glossary, g.call("List glossary files and their entries (key, name, title, text).").mark_read_only())
+        registry.add("dialogic.add_glossary_entry", _add_glossary, g.call("Add an entry to a glossary (.tres); fails when the key already exists.")
+                .with_schema({"type": "object", "properties": {
+                        "path": {"type": "string", "description": "glossary resource to edit (a .tres path, listed by dialogic_list_glossary)"},
+                        "key": {"type": "string", "description": "word that triggers the entry (the glossary key)"},
+                        "name": {"type": "string", "description": "human-readable title of the entry"},
+                        "text": {"type": "string", "description": "body text shown when the word triggers"}},
                         "required": ["path", "key", "name", "text"]}))
 
 
@@ -237,24 +253,38 @@ func _list_glossary(_params: Dictionary) -> Dictionary:
                         continue
                 var entries := []
                 for key in res.entries.keys():
-                        var e: Dictionary = res.entries[key]
-                        entries.append({"key": key, "name": e.get("name", key), "text": e.get("text", "")})
+                        # entries maps each key to its entry dictionary; alias
+                        # keys hold the key of the entry they redirect to
+                        # instead, so skip anything that is not a dictionary.
+                        var value = res.entries[key]
+                        if typeof(value) != TYPE_DICTIONARY:
+                                continue
+                        var e: Dictionary = value
+                        entries.append({"key": String(key), "name": String(e.get("name", key)),
+                                "title": String(e.get("title", "")), "text": String(e.get("text", ""))})
                 out.append({"path": path, "entries": entries})
         return {"success": true, "glossaries": out}
 
 
 func _add_glossary(params: Dictionary) -> Dictionary:
+        if not _has_dialogic():
+                return _fail_no_dialogic()
         var path := _res(params["path"])
         var res = ResourceLoader.load(path)
         if res == null:
                 return {"success": false, "error": "glossary not found", "code": "NOT_FOUND"}
+        # Dialogic keys every glossary entry by its "name" word: the tool's key
+        # is the trigger word and name/title give the human-readable labels.
         var entry := {
-                "name": String(params["name"]),
+                "name": String(params["key"]),
+                "title": String(params["name"]),
                 "text": String(params.get("text", "")),
         }
         var added: bool = res.try_add_entry(entry)
-        if added:
-                var err := ResourceSaver.save(res, path)
-                if err != OK:
-                        return {"success": false, "error": "save failed (code %d)" % err, "code": "SAVE_FAILED"}
-        return {"success": added, "key": params["key"]}
+        if not added:
+                return {"success": false, "error": "an entry with that key already exists in this glossary", "code": "ALREADY_EXISTS"}
+        var err := ResourceSaver.save(res, path)
+        if err != OK:
+                return {"success": false, "error": "save failed (code %d)" % err, "code": "SAVE_FAILED"}
+        EditorInterface.get_resource_filesystem().scan()
+        return {"success": true, "key": String(params["key"]), "path": path}

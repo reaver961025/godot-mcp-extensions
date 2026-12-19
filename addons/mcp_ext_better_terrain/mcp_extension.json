@@ -1,7 +1,7 @@
 {
   "id": "better_terrain",
   "name": "MCP Extension: Better Terrain",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP tool suite (25 tools) for Portponky's Better Terrain: terrains, categories, decoration, tile types with peering and symmetry, and terrain painting on TileMapLayer nodes.",
   "author": "reaver961025",
   "group": "better_terrain",

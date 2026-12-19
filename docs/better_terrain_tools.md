@@ -42,7 +42,7 @@ Lee un terreno (el índice -1 es la decoración). · 🔎 solo lectura
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
 
 #### `better_terrain_categories`
 
@@ -61,29 +61,29 @@ Añade un terreno a un TileSet y devuelve su índice. type: match_tiles (por def
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `name` | string | **sí** | — |
+| `name` | string | **sí** | name of the new terrain |
 | `color` | string | no | #rrggbb or a color name (a color is picked when omitted) |
-| `type` | string | no | — |
-| `categories` | array<string|integer> | no | categories this terrain matches as: category names or indexes (only terrains of type "category") |
-| `icon` | any | no | — |
+| `type` | string | no | match_tiles (default), match_vertices or category |
+| `categories` | array<string\|integer> | no | categories this terrain matches as: category names or indexes (only terrains of type "category") |
+| `icon` | any | no | resource path or {"source_id": id, "coord": [x, y]} |
 | `move_to` | integer | no | insert at this index instead of the end |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_terrain_update`
 
-Cambia un terreno: renombrarlo, cambiar su color o tipo, fijar las categorías con las que empareja, darle un icono (null lo quita) o moverlo a otro índice. Lo que no se pasa queda como está.
+Cambia un terreno: renombrarlo, cambiar su color o tipo, fijar las categorías con las que empareja, darle un icono (null lo quita) o moverlo a otro índice. Lo que no se pasa queda como está. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
-| `name` | string | no | — |
-| `color` | string | no | — |
-| `type` | string | no | — |
-| `categories` | array<string|integer> | no | categories this terrain matches as: category names or indexes (only terrains of type "category") |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
+| `name` | string | no | new name of the terrain |
+| `color` | string | no | #rrggbb or a color name |
+| `type` | string | no | match_tiles, match_vertices or category |
+| `categories` | array<string\|integer> | no | categories this terrain matches as: category names or indexes (only terrains of type "category") |
 | `icon` | any | no | resource path, {source_id, coord} or null |
-| `move_to` | integer | no | — |
+| `move_to` | integer | no | move the terrain to this index |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_terrain_swap`
@@ -94,8 +94,8 @@ Intercambia las posiciones de dos terrenos; los tiles y reglas que los usan los 
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
-| `other` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
+| `other` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_terrain_remove`
@@ -106,19 +106,19 @@ Elimina un terreno. Los tiles que lo representan pasan a ser tiles normales y lo
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_decoration_update`
 
-Cambia la decoración integrada (el nombre, color e icono que muestran los tiles que rellenan celdas vacías junto a un terreno). Los tiles se convierten en decoración con better_terrain.tile_type_set.
+Cambia la decoración integrada (el nombre, color e icono que muestran los tiles que rellenan celdas vacías junto a un terreno). Los tiles se convierten en decoración con better_terrain_tile_type_set. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `path` | string | no | TileSet resource path (res://...tres or .res) |
 | `node` | string | no | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `name` | string | no | — |
-| `color` | string | no | — |
+| `name` | string | no | new name shown for the decoration |
+| `color` | string | no | #rrggbb or a color name |
 | `icon` | any | no | resource path, {source_id, coord} or null |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
@@ -145,7 +145,7 @@ Lee los datos de Better Terrain de un tile: el terreno que representa, sus direc
 
 #### `better_terrain_tile_type_set`
 
-Convierte tiles en representantes de un terreno ("decoration" para los que rellenan celdas vacías, "none" para sacarlos de todos los terrenos). Pasa x, y para un tile o rect = {x, y, w, h} para un bloque.
+Convierte tiles en representantes de un terreno ("decoration" para los que rellenan celdas vacías, "none" para sacarlos de todos los terrenos). Pasa x, y para un tile o rect = {x, y, w, h} para un bloque. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
@@ -154,13 +154,13 @@ Convierte tiles en representantes de un terreno ("decoration" para los que relle
 | `alt_id` | integer | no (por defecto `0`) | alternative tile id (0 = the base tile) |
 | `x` | integer | no | tile column in the atlas source |
 | `y` | integer | no | tile row in the atlas source |
-| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | — |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | block of tiles {x, y, w, h} instead of a single tile |
 | `index` | string | **sí** | a terrain index or name, "decoration" (tiles that fill empty cells next to a terrain) or "none" (the tile belongs to no terrain) |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_tile_peering_add`
 
-Añade reglas de emparejamiento a un tile: en cada dirección indicada, la celda vecina debe contener uno de los terrenos dados. Los tiles sin reglas encajan en cualquier sitio.
+Añade reglas de emparejamiento a un tile: en cada dirección indicada, la celda vecina debe contener uno de los terrenos dados. Los tiles sin reglas encajan en cualquier sitio. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
@@ -169,13 +169,13 @@ Añade reglas de emparejamiento a un tile: en cada dirección indicada, la celda
 | `x` | integer | **sí** | tile column in the atlas source |
 | `y` | integer | **sí** | tile row in the atlas source |
 | `alt_id` | integer | no (por defecto `0`) | alternative tile id (0 = the base tile) |
-| `peering` | array<string> | **sí** | peering directions: right_side, bottom_right_corner, ... (better_terrain.read lists the valid ones) |
-| `types` | array<string|integer> | **sí** | terrain indexes or names that may sit in that direction; "empty" for an empty cell |
+| `peering` | array<string> | **sí** | peering directions: right_side, bottom_right_corner, ... (better_terrain_read lists the valid ones) |
+| `types` | array<string\|integer> | **sí** | terrain indexes or names that may sit in that direction; "empty" for an empty cell |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_tile_peering_remove`
 
-Elimina reglas de emparejamiento de un tile: las direcciones indicadas, bien todos sus terrenos, bien solo los dados.
+Elimina reglas de emparejamiento de un tile: las direcciones indicadas, bien todos sus terrenos, bien solo los dados. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
@@ -184,13 +184,13 @@ Elimina reglas de emparejamiento de un tile: las direcciones indicadas, bien tod
 | `x` | integer | **sí** | tile column in the atlas source |
 | `y` | integer | **sí** | tile row in the atlas source |
 | `alt_id` | integer | no (por defecto `0`) | alternative tile id (0 = the base tile) |
-| `peering` | array<string> | **sí** | peering directions: right_side, bottom_right_corner, ... (better_terrain.read lists the valid ones) |
-| `types` | array | no | — |
+| `peering` | array<string> | **sí** | peering directions: right_side, bottom_right_corner, ... (better_terrain_read lists the valid ones) |
+| `types` | array | no | remove only these terrains from the listed directions; all of them when omitted |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_tile_peering_set`
 
-Reemplaza todas las reglas de emparejamiento de un tile: peering = {"right_side": ["Grass"], "bottom_side": ["Grass"]} (las direcciones que se omiten no tienen regla).
+Reemplaza todas las reglas de emparejamiento de un tile: peering = {"right_side": ["Grass"], "bottom_side": ["Grass"]} (las direcciones que se omiten no tienen regla). · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
@@ -204,7 +204,7 @@ Reemplaza todas las reglas de emparejamiento de un tile: peering = {"right_side"
 
 #### `better_terrain_tile_symmetry_set`
 
-Fija cómo puede espejarse o rotarse un tile al colocarse: none, mirror, flip, reflect, rotate_clockwise, rotate_counter_clockwise, rotate_180, rotate_all o all.
+Fija cómo puede espejarse o rotarse un tile al colocarse: none, mirror, flip, reflect, rotate_clockwise, rotate_counter_clockwise, rotate_180, rotate_all o all. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
@@ -213,20 +213,20 @@ Fija cómo puede espejarse o rotarse un tile al colocarse: none, mirror, flip, r
 | `x` | integer | **sí** | tile column in the atlas source |
 | `y` | integer | **sí** | tile row in the atlas source |
 | `alt_id` | integer | no (por defecto `0`) | alternative tile id (0 = the base tile) |
-| `symmetry` | string | **sí** | — |
+| `symmetry` | string | **sí** | none, mirror, flip, reflect, rotate_clockwise, rotate_counter_clockwise, rotate_180, rotate_all or all |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_assign_blob`
 
-Convierte un bloque de tiles (rect = {x, y, w, h}, 2x2 o 3x3) en el autotile de un terreno: cada tile recibe las reglas de emparejamiento de su lugar en el bloque (centro, borde, esquina), para que el solver elija el tile correcto. Funciona con terrenos match_tiles y match_vertices.
+Convierte un bloque de tiles (rect = {x, y, w, h}, 2x2 o 3x3) en el autotile de un terreno: cada tile recibe las reglas de emparejamiento de su lugar en el bloque (centro, borde, esquina), para que el solver elija el tile correcto. Funciona con terrenos match_tiles y match_vertices. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `path` | string | **sí** | TileSet resource path (res://...tres or .res) |
 | `source_id` | integer | **sí** | atlas source id in the TileSet |
 | `alt_id` | integer | no (por defecto `0`) | alternative tile id (0 = the base tile) |
-| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | **sí** | — |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | **sí** | block of tiles {x, y, w, h} instead of a single tile |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
 | `save` | boolean | no (por defecto `true`) | write the TileSet back to its file (false = keep the change in memory only) |
 
 #### `better_terrain_cell_get`
@@ -236,9 +236,9 @@ Lee el terreno de una celda de una capa: el índice de terreno o empty / non_ter
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `x` | integer | no | — |
-| `y` | integer | no | — |
-| `coords` | array<integer> | no | — |
+| `x` | integer | no | column of the cell |
+| `y` | integer | no | row of the cell |
+| `coords` | array<integer> | no | cell as [x, y] instead of x and y |
 
 #### `better_terrain_cells_read`
 
@@ -247,71 +247,71 @@ Lista las celdas usadas de una capa con el terreno que contiene cada una (opcion
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `rect` | object | no | — |
-| `limit` | integer | no (por defecto `5000`) | — |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | rect of cells {x, y, w, h} instead of a cell list |
+| `limit` | integer | no (por defecto `5000`) | stop after this many cells |
 
 #### `better_terrain_cell_set`
 
-Pinta una celda con un terreno ("decoration" o una celda vacía con -1 / "empty"); el solver de autotile corre sobre la celda y sus vecinas salvo que update sea false.
+Pinta una celda con un terreno ("decoration" o una celda vacía con -1 / "empty"); el solver de autotile corre sobre la celda y sus vecinas salvo que update sea false. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `x` | integer | no | — |
-| `y` | integer | no | — |
-| `coords` | array<integer> | no | — |
+| `x` | integer | no | column of the cell |
+| `y` | integer | no | row of the cell |
+| `coords` | array<integer> | no | cell as [x, y] instead of x and y |
 | `index` | string | **sí** | terrain index or name; -1 / "empty" erases the cell |
-| `update` | boolean | no (por defecto `true`) | — |
+| `update` | boolean | no (por defecto `true`) | run the autotile solver over the painted cells and their neighbours |
 
 #### `better_terrain_cells_set`
 
-Pinta celdas con un terreno (cells = [[x, y], ...] o rect = {x, y, w, h}); el solver corre sobre ellas y sus vecinas salvo que update sea false.
+Pinta celdas con un terreno (cells = [[x, y], ...] o rect = {x, y, w, h}); el solver corre sobre ellas y sus vecinas salvo que update sea false. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `cells` | array | no | — |
-| `rect` | object | no | — |
+| `cells` | array | no | cells as [[x, y], ...] |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | rect of cells {x, y, w, h} instead of a cell list |
 | `index` | string | **sí** | terrain index or name; -1 / "empty" erases the cells |
-| `update` | boolean | no (por defecto `true`) | — |
+| `update` | boolean | no (por defecto `true`) | run the autotile solver over the painted cells and their neighbours |
 
 #### `better_terrain_cells_replace`
 
-Cambia las celdas que ya muestran un tile de otro terreno a la misma forma del terreno dado (un borde de hierba pasa a borde de piedra), sin correr el solver.
+Cambia las celdas que ya muestran un tile de otro terreno a la misma forma del terreno dado (un borde de hierba pasa a borde de piedra), sin correr el solver. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `cells` | array | no | — |
-| `rect` | object | no | — |
-| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain.terrain_list) |
+| `cells` | array | no | cells as [[x, y], ...] |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | rect of cells {x, y, w, h} instead of a cell list |
+| `index` | string | **sí** | terrain index, or the (unique) name of a terrain (better_terrain_terrain_list) |
 
 #### `better_terrain_fill`
 
-Relleno por propagación desde una celda: cada celda conectada a ella que contenga el mismo terreno pasa al terreno nuevo, y luego el solver corre sobre la zona rellenada.
+Relleno por propagación desde una celda: cada celda conectada a ella que contenga el mismo terreno pasa al terreno nuevo, y luego el solver corre sobre la zona rellenada. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `x` | integer | **sí** | — |
-| `y` | integer | **sí** | — |
-| `index` | string | **sí** | — |
-| `max_cells` | integer | no (por defecto `20000`) | — |
-| `update` | boolean | no (por defecto `true`) | — |
+| `x` | integer | **sí** | column of the cell the flood fill starts from |
+| `y` | integer | **sí** | row of the cell the flood fill starts from |
+| `index` | string | **sí** | terrain index or name to fill with; -1 / "empty" erases |
+| `max_cells` | integer | no (por defecto `20000`) | abort when the fill would touch more than this many cells |
+| `update` | boolean | no (por defecto `true`) | run the autotile solver over the painted cells and their neighbours |
 
 #### `better_terrain_update`
 
-Ejecuta el solver de Better Terrain sobre celdas (cells = [[x, y], ...] o rect), o sobre toda la capa si no se da ninguna.
+Ejecuta el solver de Better Terrain sobre celdas (cells = [[x, y], ...] o rect), o sobre toda la capa si no se da ninguna. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
 | `node` | string | **sí** | TileMapLayer path relative to the root of the open scene; its TileSet is edited |
-| `cells` | array | no | — |
-| `rect` | object | no | — |
+| `cells` | array | no | cells as [[x, y], ...] |
+| `rect` | object{ x: integer, y: integer, w: integer, h: integer } | no | rect of cells {x, y, w, h} instead of a cell list |
 
 #### `better_terrain_save`
 
-Escribe un recurso TileSet a disco tras ediciones hechas con save = false.
+Escribe un recurso TileSet a disco tras ediciones hechas con save = false. · ♻️ idempotente
 
 | Parámetro | Tipo | Obligatorio | Descripción |
 | --- | --- | --- | --- |
